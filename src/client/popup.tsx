@@ -1,0 +1,247 @@
+/**
+ * WorkspaceAppearancePopup: the popup settings dialog ("一个弹出的设置框").
+ * Rendered by the plugin's own React root (outside the slot tree), it edits
+ * the selected workspace's appearance through the settings scope — every
+ * field write persists immediately via `scope.set(workspaceId, ...)`, and
+ * 恢复默认 clears the entry via `scope.unset(workspaceId)`.
+ */
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { ObservableSnapshot, SessionListState, SettingsScope, WorkspaceListState } from '@deepseek-ai/dsh-client-runtime/client'
+import {
+  DEFAULT_FONT_SIZE, DEFAULT_PARAGRAPH_SPACING, MAX_FONT_SIZE, MAX_PARAGRAPH_SPACING, MIN_FONT_SIZE,
+  emptyAppearance,
+} from '../appearance.ts'
+import type { CustomWorkspaceSettings, WorkspaceAppearance } from '../settings.ts'
+
+/** Everything the popup needs to read live state; all plain data and callbacks. */
+export interface PopupSources {
+  /** Live workspace list feed (the runtime's `ctx.workspaces.list`). */
+  workspaces: ObservableSnapshot<WorkspaceListState>
+  /** Live session list feed (the runtime's `ctx.sessions.list`). */
+  sessions: ObservableSnapshot<SessionListState>
+  /** Bound settings scope for the `custom-workspace` namespace. */
+  scope: SettingsScope<CustomWorkspaceSettings>
+  /** Workspace to preselect (the active one when opened). */
+  initialWorkspaceId: string | undefined
+  /** Close the dialog. */
+  close: () => void
+}
+
+/** The active workspace: the current session's workspace, else the recent one. */
+export function activeWorkspaceId(sessionState: SessionListState, wsList: WorkspaceListState): string | undefined {
+  const current = sessionState.current
+  if (current !== undefined) {
+    const found = wsList.items.find(item => item.sessionIds.includes(current))
+    if (found !== undefined) return found.workspaceId
+  }
+  return wsList.recentWorkspaceId
+}
+
+/** A color input only accepts #rrggbb; other CSS colors edit through the text field. */
+function isHexColor(value: string): boolean {
+  return /^#[0-9a-fA-F]{6}$/.test(value)
+}
+
+/** Render the popup dialog. */
+export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
+  // The settings scope's getSnapshot/subscribe are class methods — wrap them
+  // (and the feed methods, defensively) so React's bare-function calls keep
+  // their `this`.
+  const wsList = useSyncExternalStore(
+    listener => props.workspaces.subscribe(listener),
+    () => props.workspaces.getSnapshot(),
+  )
+  const sessionState = useSyncExternalStore(
+    listener => props.sessions.subscribe(listener),
+    () => props.sessions.getSnapshot(),
+  )
+  const scopeSnap = useSyncExternalStore(
+    listener => props.scope.subscribe(listener),
+    () => props.scope.getSnapshot(),
+  )
+  const section = scopeSnap.value ?? {}
+
+  const activeId = useMemo(
+    () => activeWorkspaceId(sessionState, wsList),
+    [sessionState, wsList],
+  )
+
+  const [selectedId, setSelectedId] = useState<string>(props.initialWorkspaceId ?? activeId ?? '')
+  // Follow the active workspace while the user has not picked one explicitly.
+  useEffect(() => {
+    if (selectedId === '') setSelectedId(activeId ?? '')
+  }, [activeId, selectedId])
+
+  const stored = selectedId === '' ? undefined : section[selectedId]
+  const [draft, setDraft] = useState<WorkspaceAppearance>(() => stored ?? emptyAppearance())
+  // Reset the draft when switching to another workspace.
+  useEffect(() => {
+    setDraft(section[selectedId] ?? emptyAppearance())
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed on selection only
+  }, [selectedId])
+
+  const persist = (next: WorkspaceAppearance): void => {
+    setDraft(next)
+    if (selectedId !== '') void props.scope.set(selectedId, next)
+  }
+
+  const resetWorkspace = (): void => {
+    if (selectedId === '') return
+    void props.scope.unset(selectedId)
+    setDraft(emptyAppearance())
+  }
+
+  // Escape closes the dialog.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') props.close()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [props])
+
+  // Debounced write for the free-text background image field.
+  const imageTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(imageTimer.current), [])
+  const changeImage = (value: string): void => {
+    setDraft(prev => ({ ...prev, backgroundImage: value }))
+    window.clearTimeout(imageTimer.current)
+    imageTimer.current = window.setTimeout(() => {
+      setDraft(prev => {
+        const next = { ...prev, backgroundImage: value.trim() }
+        if (selectedId !== '') void props.scope.set(selectedId, next)
+        return next
+      })
+    }, 400)
+  }
+
+  const fontEnabled = draft.fontSize > 0
+  const spacingEnabled = draft.paragraphSpacing > 0
+  const fontValue = fontEnabled ? draft.fontSize : DEFAULT_FONT_SIZE
+  const spacingValue = spacingEnabled ? draft.paragraphSpacing : DEFAULT_PARAGRAPH_SPACING
+
+  return (
+    <div className="cw-overlay" onClick={props.close}>
+      <div className="cw-dialog" role="dialog" aria-label="Workspace 外观" onClick={event => event.stopPropagation()}>
+        <div className="cw-header">
+          <span className="cw-title">Workspace 外观</span>
+          <button type="button" className="cw-close" aria-label="关闭" onClick={props.close}>×</button>
+        </div>
+        <div className="cw-body">
+          <div className="cw-field">
+            <span className="cw-ws-label">应用到 Workspace（跟随当前会话所属的 workspace）</span>
+            <select
+              className="cw-ws-select"
+              value={selectedId}
+              onChange={event => setSelectedId(event.target.value)}
+            >
+              {wsList.items.map(item => (
+                <option key={item.workspaceId} value={item.workspaceId}>
+                  {item.title}{item.workspaceId === activeId ? '（当前）' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="cw-field">
+            <span className="cw-label">背景颜色</span>
+            <div className="cw-controls">
+              <input
+                className="cw-color"
+                type="color"
+                aria-label="背景颜色"
+                value={isHexColor(draft.background) ? draft.background : '#ffffff'}
+                onChange={event => persist({ ...draft, background: event.target.value })}
+              />
+              <input
+                className="cw-input"
+                type="text"
+                placeholder="任意 CSS 颜色，如 #1e293b / rgb(30,41,59)；留空继承主题"
+                value={draft.background}
+                onChange={event => persist({ ...draft, background: event.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="cw-field">
+            <span className="cw-label">背景图片 URL</span>
+            <input
+              className="cw-input"
+              type="text"
+              placeholder="https://… 或留空（覆盖整个主内容区）"
+              value={draft.backgroundImage}
+              onChange={event => changeImage(event.target.value)}
+            />
+          </div>
+
+          <div className="cw-field">
+            <span className="cw-label">字体大小</span>
+            <label className="cw-check">
+              <input
+                type="checkbox"
+                checked={fontEnabled}
+                onChange={event => persist({ ...draft, fontSize: event.target.checked ? DEFAULT_FONT_SIZE : 0 })}
+              />
+              <span>自定义（默认 16px）</span>
+            </label>
+            <div className="cw-controls">
+              <input
+                className="cw-range"
+                type="range"
+                min={MIN_FONT_SIZE}
+                max={MAX_FONT_SIZE}
+                step={1}
+                disabled={!fontEnabled}
+                value={fontValue}
+                onChange={event => persist({ ...draft, fontSize: Number(event.target.value) })}
+              />
+              <span className="cw-value">{fontValue}px</span>
+            </div>
+          </div>
+
+          <div className="cw-field">
+            <span className="cw-label">段落间距</span>
+            <label className="cw-check">
+              <input
+                type="checkbox"
+                checked={spacingEnabled}
+                onChange={event => persist({ ...draft, paragraphSpacing: event.target.checked ? DEFAULT_PARAGRAPH_SPACING : 0 })}
+              />
+              <span>自定义（默认 16px）</span>
+            </label>
+            <div className="cw-controls">
+              <input
+                className="cw-range"
+                type="range"
+                min={0}
+                max={MAX_PARAGRAPH_SPACING}
+                step={1}
+                disabled={!spacingEnabled}
+                value={spacingValue}
+                onChange={event => persist({ ...draft, paragraphSpacing: Number(event.target.value) })}
+              />
+              <span className="cw-value">{spacingValue}px</span>
+            </div>
+            <span className="cw-hint">段落之间的上下间距（markdown 正文的 p 元素 margin）</span>
+          </div>
+
+          <div className="cw-field">
+            <label className="cw-check">
+              <input
+                type="checkbox"
+                checked={draft.retinaRendering}
+                onChange={event => persist({ ...draft, retinaRendering: event.target.checked })}
+              />
+              <span>Retina 字体渲染（抗锯齿灰度，关闭时用亚像素渲染）</span>
+            </label>
+          </div>
+        </div>
+        <div className="cw-footer">
+          <button type="button" className="cw-btn" onClick={resetWorkspace}>恢复默认</button>
+          <button type="button" className="cw-btn" onClick={props.close}>关闭</button>
+        </div>
+      </div>
+    </div>
+  )
+}

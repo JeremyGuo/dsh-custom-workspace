@@ -1,0 +1,7 @@
+packages:
+  - .
+
+# All peers (react, @deepseek-ai/*) are provided by the running DSH harness;
+# autoInstallPeers keeps them resolvable in this checkout for tsc and the
+# host-half runtime, matching the harness's own versions.
+autoInstallPeers: true
