@@ -15,6 +15,8 @@ export interface WorkspaceAppearance {
   backgroundImage: string
   /** Chat body font size in px; 0 means inherit the theme default. */
   fontSize: number
+  /** Chat body line height in px; 0 derives it from the active font size. */
+  lineHeight: number
   /** Paragraph margin-block in px; 0 means inherit the theme default. */
   paragraphSpacing: number
   /** Retina font rendering (antialiased grayscale) on/off. */
@@ -34,6 +36,7 @@ export const WorkspaceAppearanceSchema: z<WorkspaceAppearance> = z.object({
   background: z.string().default(''),
   backgroundImage: z.string().default(''),
   fontSize: z.number().min(0).max(28).default(0),
+  lineHeight: z.number().min(0).max(56).default(0),
   paragraphSpacing: z.number().min(0).max(48).default(0),
   retinaRendering: z.boolean().default(true),
 })

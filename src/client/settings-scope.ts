@@ -18,6 +18,8 @@ function appearance(value: unknown): WorkspaceAppearance | undefined {
     || typeof input.backgroundImage !== 'string'
     || typeof input.fontSize !== 'number'
     || input.fontSize < 0 || input.fontSize > 28
+    || typeof input.lineHeight !== 'number'
+    || input.lineHeight < 0 || input.lineHeight > 56
     || typeof input.paragraphSpacing !== 'number'
     || input.paragraphSpacing < 0 || input.paragraphSpacing > 48
     || typeof input.retinaRendering !== 'boolean') return undefined
@@ -25,6 +27,7 @@ function appearance(value: unknown): WorkspaceAppearance | undefined {
     background: input.background,
     backgroundImage: input.backgroundImage,
     fontSize: input.fontSize,
+    lineHeight: input.lineHeight,
     paragraphSpacing: input.paragraphSpacing,
     retinaRendering: input.retinaRendering,
   }

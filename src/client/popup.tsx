@@ -9,8 +9,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ObservableSnapshot, SessionListState, SettingsScope, WorkspaceListState } from '@deepseek-ai/dsh-client-runtime/client'
 import {
-  DEFAULT_FONT_SIZE, DEFAULT_PARAGRAPH_SPACING, MAX_FONT_SIZE, MAX_PARAGRAPH_SPACING, MIN_FONT_SIZE,
-  emptyAppearance,
+  DEFAULT_FONT_SIZE, DEFAULT_LINE_HEIGHT, DEFAULT_PARAGRAPH_SPACING,
+  MAX_FONT_SIZE, MAX_LINE_HEIGHT, MAX_PARAGRAPH_SPACING,
+  MIN_FONT_SIZE, MIN_LINE_HEIGHT, emptyAppearance,
 } from '../appearance.ts'
 import type { CustomWorkspaceSettings, WorkspaceAppearance } from '../settings.ts'
 
@@ -117,8 +118,13 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
   }
 
   const fontEnabled = draft.fontSize > 0
+  const lineHeightEnabled = draft.lineHeight > 0
   const spacingEnabled = draft.paragraphSpacing > 0
   const fontValue = fontEnabled ? draft.fontSize : DEFAULT_FONT_SIZE
+  const automaticLineHeight = fontEnabled
+    ? Math.round(fontValue * (DEFAULT_LINE_HEIGHT / DEFAULT_FONT_SIZE))
+    : DEFAULT_LINE_HEIGHT
+  const lineHeightValue = lineHeightEnabled ? draft.lineHeight : automaticLineHeight
   const spacingValue = spacingEnabled ? draft.paragraphSpacing : DEFAULT_PARAGRAPH_SPACING
 
   return (
@@ -201,6 +207,32 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
           </div>
 
           <div className="cw-field">
+            <span className="cw-label">行间距</span>
+            <label className="cw-check">
+              <input
+                type="checkbox"
+                checked={lineHeightEnabled}
+                onChange={event => persist({ ...draft, lineHeight: event.target.checked ? automaticLineHeight : 0 })}
+              />
+              <span>自定义（默认按字号自动计算）</span>
+            </label>
+            <div className="cw-controls">
+              <input
+                className="cw-range"
+                type="range"
+                min={MIN_LINE_HEIGHT}
+                max={MAX_LINE_HEIGHT}
+                step={1}
+                disabled={!lineHeightEnabled}
+                value={lineHeightValue}
+                onChange={event => persist({ ...draft, lineHeight: Number(event.target.value) })}
+              />
+              <span className="cw-value">{lineHeightValue}px</span>
+            </div>
+            <span className="cw-hint">Markdown 正文和列表项每一行的高度</span>
+          </div>
+
+          <div className="cw-field">
             <span className="cw-label">段落间距</span>
             <label className="cw-check">
               <input
@@ -223,7 +255,7 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
               />
               <span className="cw-value">{spacingValue}px</span>
             </div>
-            <span className="cw-hint">段落之间的上下间距（markdown 正文的 p 元素 margin）</span>
+            <span className="cw-hint">Markdown 段落、列表项、标题、引用和代码块之间的间距</span>
           </div>
 
           <div className="cw-field">

@@ -19,16 +19,23 @@ export const DEFAULT_PARAGRAPH_SPACING = 16
 export const MIN_FONT_SIZE = 12
 /** Largest selectable chat body size. */
 export const MAX_FONT_SIZE = 28
+/** Smallest selectable chat body line height. */
+export const MIN_LINE_HEIGHT = 16
+/** Largest selectable chat body line height. */
+export const MAX_LINE_HEIGHT = 56
 /** Largest selectable paragraph margin-block. */
 export const MAX_PARAGRAPH_SPACING = 48
 
 /** The fully-default appearance (everything inherits the theme). */
 export function emptyAppearance(): WorkspaceAppearance {
-  return { background: '', backgroundImage: '', fontSize: 0, paragraphSpacing: 0, retinaRendering: true }
+  return {
+    background: '', backgroundImage: '', fontSize: 0, lineHeight: 0,
+    paragraphSpacing: 0, retinaRendering: true,
+  }
 }
 
 /** Whether an appearance equals the default (nothing custom to apply). */
 export function isDefaultAppearance(a: WorkspaceAppearance): boolean {
   return a.background === '' && a.backgroundImage === '' && a.fontSize === 0
-    && a.paragraphSpacing === 0 && a.retinaRendering
+    && a.lineHeight === 0 && a.paragraphSpacing === 0 && a.retinaRendering
 }

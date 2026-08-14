@@ -46,6 +46,7 @@ try {
   await row.click()
   const appearanceDialog = page.getByRole('dialog', { name: 'Workspace 外观', exact: true })
   await appearanceDialog.waitFor({ state: 'visible', timeout: 5_000 })
+  await appearanceDialog.getByText('行间距', { exact: true }).waitFor({ state: 'visible', timeout: 5_000 })
   const workspaces = await appearanceDialog.locator('select option').count()
   if (workspaces === 0) throw new Error('workspace selector has no options')
   if (screenshotDir !== undefined) {

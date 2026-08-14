@@ -1,7 +1,7 @@
 {
   "name": "dsh-custom-workspace",
-  "version": "0.1.1",
-  "description": "DSH web plugin: per-workspace background (color/image), chat font size, paragraph spacing, and a Retina font-rendering toggle, with a popup settings dialog.",
+  "version": "0.1.2",
+  "description": "DSH web plugin: per-workspace background, chat font size, line height, block spacing, and Retina font rendering.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -67,10 +67,11 @@
   "scripts": {
     "build": "rm -rf lib && tsc -p tsconfig.build.json && tsdown",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "bundle": "tsdown",
     "watch": "tsdown --watch",
     "publint": "publint",
-    "verify": "pnpm run typecheck && pnpm run build && pnpm run publint",
+    "verify": "pnpm run typecheck && pnpm run test && pnpm run build && pnpm run publint",
     "verify:browser": "node scripts/verify.mjs",
     "prepack": "pnpm run verify"
   },
@@ -102,11 +103,13 @@
     "@types/node": "^24.0.0",
     "@types/react": "~18.3.1",
     "@types/react-dom": "~18.3.1",
+    "jsdom": "29.1.1",
     "playwright": "^1.62.1",
     "publint": "^0.3.21",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tsdown": "^0.22.2",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.8"
   }
 }

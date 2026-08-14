@@ -2,13 +2,13 @@
 
 English | [中文](README.zh.md)
 
-An external [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web plugin that gives each workspace its own background, chat font size, paragraph spacing, and font-rendering preference.
+An external [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web plugin that gives each workspace its own background, chat font size, line height, Markdown block spacing, and font-rendering preference.
 
 ## Features
 
 - Background color or image URL for the main workspace surface.
-- Markdown body font size with proportional line height.
-- Markdown paragraph spacing.
+- Independent Markdown body font size and line height.
+- Markdown block spacing for paragraphs, lists, headings, quotes, and code blocks.
 - Grayscale antialiasing toggle for Retina displays.
 - Per-workspace persistence in `$DSH_HOME/settings.yaml`.
 
@@ -20,11 +20,11 @@ Theme defaults (font and spacing inherit from DSH):
 
 ![Default workspace appearance](assets/screenshots/default.jpg)
 
-Compact reading — `13px` font, `4px` paragraph spacing, `#eef4ff` background:
+Compact reading — `13px` font, `20px` line height, `4px` block spacing, `#eef4ff` background:
 
 ![Compact workspace appearance with a blue background](assets/screenshots/compact.jpg)
 
-Spacious reading — `20px` font, `28px` paragraph spacing, `#fff3e8` background:
+Spacious reading — `20px` font, `38px` line height, `28px` block spacing, `#fff3e8` background:
 
 ![Spacious workspace appearance with a warm background](assets/screenshots/spacious.jpg)
 

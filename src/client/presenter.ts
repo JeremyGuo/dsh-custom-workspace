@@ -7,21 +7,26 @@
  *   main surface consumes (`background: var(--dsw-alias-bg-base)`), so a
  *   color or an image URL (with the current theme color beneath) repaints
  *   the whole workspace surface;
- * - font size/paragraph spacing override the markdown typography tokens
+ * - font size/line height override the markdown typography tokens
  *   (`--dsw-font-markdown-base` and its -strong/-italic shorthand and
- *   longhand siblings) and the `p` margin-block via an inline variable;
+ *   longhand siblings); block spacing covers paragraphs, lists, headings,
+ *   quotes, code blocks, and list items inside conversation Markdown;
  * - the retina toggle flips `data-cw-retina` consumed by static rules.
  */
 
 import type { WorkspaceAppearance } from '../settings.ts'
-import { emptyAppearance } from '../appearance.ts'
+import { DEFAULT_FONT_SIZE, emptyAppearance } from '../appearance.ts'
 
 /** Body attribute carrying the active workspace id ('' when none). */
 export const WORKSPACE_ATTR = 'data-cw-workspace'
 /** Body attribute carrying the retina rendering state ('on' | 'off'). */
 export const RETINA_ATTR = 'data-cw-retina'
+/** Body attribute enabling custom Markdown block spacing. */
+export const SPACING_ATTR = 'data-cw-spacing'
 /** Inline CSS variable for the paragraph margin-block. */
 export const PARAGRAPH_VAR = '--cw-paragraph-spacing'
+/** Inline CSS variable matching the active Markdown body line height. */
+export const LINE_HEIGHT_VAR = '--cw-line-height'
 
 /** The theme token the app frame's main surface background consumes. */
 const BG_VAR = '--dsw-alias-bg-base'
@@ -37,6 +42,9 @@ const FONT_VARS = [
   '--dsw-font-markdown-base-italic',
   '--dsw-font-markdown-base-italic-font-size',
   '--dsw-font-markdown-base-italic-line-height',
+  '--dsw-font-markdown-base-strong-italic',
+  '--dsw-font-markdown-base-strong-italic-font-size',
+  '--dsw-font-markdown-base-strong-italic-line-height',
 ] as const
 
 /** Static rules injected once per fiber; dynamic values ride inline variables/attributes. */
@@ -51,8 +59,15 @@ body[data-cw-retina='off'] {
   -moz-osx-font-smoothing: auto;
   text-rendering: auto;
 }
-body[data-cw-workspace] p {
-  margin-block: var(${PARAGRAPH_VAR}, 16px);
+body[${SPACING_ATTR}='on'] [data-slot='conversation.chat.node']
+  :where(p, ul, ol, blockquote, pre, h1, h2, h3, h4, h5, h6, hr) {
+  margin-block: var(${PARAGRAPH_VAR});
+}
+body[${SPACING_ATTR}='on'] [data-slot='conversation.chat.node'] li:not(:first-child) {
+  margin-top: var(${PARAGRAPH_VAR});
+}
+body[data-cw-workspace] [data-slot='conversation.chat.node'] li::marker {
+  line-height: var(${LINE_HEIGHT_VAR}, 28px);
 }
 .cw-row-button {
   display: flex;
@@ -245,23 +260,50 @@ export class WorkspacePresenter {
     const a = appearance ?? emptyAppearance()
     body.setAttribute(WORKSPACE_ATTR, workspaceId)
     body.setAttribute(RETINA_ATTR, a.retinaRendering ? 'on' : 'off')
-    if (a.paragraphSpacing > 0) this.setVar(PARAGRAPH_VAR, `${a.paragraphSpacing}px`)
-    else this.removeVar(PARAGRAPH_VAR)
+    if (a.paragraphSpacing > 0) {
+      body.setAttribute(SPACING_ATTR, 'on')
+      this.setVar(PARAGRAPH_VAR, `${a.paragraphSpacing}px`)
+    } else {
+      body.removeAttribute(SPACING_ATTR)
+      this.removeVar(PARAGRAPH_VAR)
+    }
     const background = this.composeBackground(a)
     if (background !== undefined) this.setVar(BG_VAR, background)
     else this.removeVar(BG_VAR)
-    if (a.fontSize > 0) {
-      const line = lineHeightFor(a.fontSize)
-      this.setVar('--dsw-font-markdown-base', `400 ${a.fontSize}px/${line}px var(--dsw-font-family)`)
-      this.setVar('--dsw-font-markdown-base-font-size', `${a.fontSize}px`)
+    if (a.fontSize > 0 || a.lineHeight > 0) {
+      const size = a.fontSize > 0 ? a.fontSize : DEFAULT_FONT_SIZE
+      const line = a.lineHeight > 0 ? a.lineHeight : lineHeightFor(size)
+      const baseSize = a.fontSize > 0
+        ? `${a.fontSize}px`
+        : 'var(--dsw-font-markdown-base-font-size)'
+      const strongSize = a.fontSize > 0
+        ? `${a.fontSize}px`
+        : 'var(--dsw-font-markdown-base-strong-font-size)'
+      const italicSize = a.fontSize > 0
+        ? `${a.fontSize}px`
+        : 'var(--dsw-font-markdown-base-italic-font-size)'
+      const strongItalicSize = a.fontSize > 0
+        ? `${a.fontSize}px`
+        : 'var(--dsw-font-markdown-base-strong-italic-font-size)'
+      this.setVar(LINE_HEIGHT_VAR, `${line}px`)
+      this.setVar('--dsw-font-markdown-base', `400 ${baseSize}/${line}px var(--dsw-font-family)`)
+      if (a.fontSize > 0) this.setVar('--dsw-font-markdown-base-font-size', `${a.fontSize}px`)
+      else this.removeVar('--dsw-font-markdown-base-font-size')
       this.setVar('--dsw-font-markdown-base-line-height', `${line}px`)
-      this.setVar('--dsw-font-markdown-base-strong', `600 ${a.fontSize}px/${line}px var(--dsw-font-family)`)
-      this.setVar('--dsw-font-markdown-base-strong-font-size', `${a.fontSize}px`)
+      this.setVar('--dsw-font-markdown-base-strong', `600 ${strongSize}/${line}px var(--dsw-font-family)`)
+      if (a.fontSize > 0) this.setVar('--dsw-font-markdown-base-strong-font-size', `${a.fontSize}px`)
+      else this.removeVar('--dsw-font-markdown-base-strong-font-size')
       this.setVar('--dsw-font-markdown-base-strong-line-height', `${line}px`)
-      this.setVar('--dsw-font-markdown-base-italic', `italic ${a.fontSize}px/${line}px var(--dsw-font-family)`)
-      this.setVar('--dsw-font-markdown-base-italic-font-size', `${a.fontSize}px`)
+      this.setVar('--dsw-font-markdown-base-italic', `italic ${italicSize}/${line}px var(--dsw-font-family)`)
+      if (a.fontSize > 0) this.setVar('--dsw-font-markdown-base-italic-font-size', `${a.fontSize}px`)
+      else this.removeVar('--dsw-font-markdown-base-italic-font-size')
       this.setVar('--dsw-font-markdown-base-italic-line-height', `${line}px`)
+      this.setVar('--dsw-font-markdown-base-strong-italic', `italic 600 ${strongItalicSize}/${line}px var(--dsw-font-family)`)
+      if (a.fontSize > 0) this.setVar('--dsw-font-markdown-base-strong-italic-font-size', `${a.fontSize}px`)
+      else this.removeVar('--dsw-font-markdown-base-strong-italic-font-size')
+      this.setVar('--dsw-font-markdown-base-strong-italic-line-height', `${line}px`)
     } else {
+      this.removeVar(LINE_HEIGHT_VAR)
       for (const name of FONT_VARS) this.removeVar(name)
     }
   }
@@ -271,6 +313,7 @@ export class WorkspacePresenter {
     const body = document.body
     body.removeAttribute(WORKSPACE_ATTR)
     body.removeAttribute(RETINA_ATTR)
+    body.removeAttribute(SPACING_ATTR)
     for (const name of [...this.appliedVars]) this.removeVar(name)
   }
 

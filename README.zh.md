@@ -2,13 +2,13 @@
 
 [English](README.md) | 中文
 
-这是一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web 外部插件，为每个工作区分别保存背景、聊天字体大小、段落间距和字体渲染偏好。
+这是一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web 外部插件，为每个工作区分别保存背景、聊天字体大小、行间距、Markdown 块间距和字体渲染偏好。
 
 ## 功能
 
 - 设置主工作区表面的背景颜色或图片 URL。
-- 调整 Markdown 正文字号，并按比例计算行高。
-- 调整 Markdown 段落间距。
+- 分别调整 Markdown 正文字号和行间距。
+- 调整 Markdown 段落、列表、标题、引用和代码块的块间距。
 - 开关适用于 Retina 显示屏的灰度抗锯齿渲染。
 - 按工作区持久化到 `$DSH_HOME/settings.yaml`。
 
@@ -20,11 +20,11 @@
 
 ![默认工作区外观](assets/screenshots/default.jpg)
 
-紧凑阅读：`13px` 字号、`4px` 段落间距、`#eef4ff` 背景：
+紧凑阅读：`13px` 字号、`20px` 行间距、`4px` 块间距、`#eef4ff` 背景：
 
 ![使用蓝色背景的紧凑工作区外观](assets/screenshots/compact.jpg)
 
-宽松阅读：`20px` 字号、`28px` 段落间距、`#fff3e8` 背景：
+宽松阅读：`20px` 字号、`38px` 行间距、`28px` 块间距、`#fff3e8` 背景：
 
 ![使用暖色背景的宽松工作区外观](assets/screenshots/spacious.jpg)
 
