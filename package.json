@@ -1,10 +1,11 @@
 {
   "name": "dsh-custom-workspace",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DSH web plugin: per-workspace background (color/image), chat font size, paragraph spacing, and a Retina font-rendering toggle, with a popup settings dialog.",
   "keywords": [
     "deepseek-harness",
     "dsh",
+    "dsh-plugin",
     "plugin",
     "workspace",
     "appearance"
