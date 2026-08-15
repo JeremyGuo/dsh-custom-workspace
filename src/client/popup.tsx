@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ObservableSnapshot, SessionListState, SettingsScope, WorkspaceListState } from '@deepseek-ai/dsh-client-runtime/client'
+import { Button, Input, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   DEFAULT_FONT_SIZE, DEFAULT_LINE_HEIGHT, DEFAULT_PARAGRAPH_SPACING,
   GLOBAL_WORKSPACE_ID, MAX_FONT_SIZE, MAX_LINE_HEIGHT, MAX_PARAGRAPH_SPACING,
@@ -109,15 +110,6 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
     }
   }
 
-  // Escape closes the dialog.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') props.close()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [props])
-
   // Debounced write for the free-text background image field.
   const imageTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(imageTimer.current), [])
@@ -144,21 +136,31 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
   const spacingValue = spacingEnabled ? draft.paragraphSpacing : DEFAULT_PARAGRAPH_SPACING
 
   return (
-    <div className="cw-overlay" onClick={props.close}>
-      <div className="cw-dialog" role="dialog" aria-label="Workspace 外观" onClick={event => event.stopPropagation()}>
-        <div className="cw-header">
-          <span className="cw-title">Workspace 外观</span>
-          <button type="button" className="cw-close" aria-label="关闭" onClick={props.close}>×</button>
-        </div>
-        <div className="cw-body">
+    <Modal
+      open
+      title="Workspace 外观"
+      closeLabel="关闭"
+      onClose={props.close}
+      className="cw-dialog"
+      contentClassName="cw-dialog-content"
+      footer={(
+        <>
+          <Button variant="outline" onClick={resetWorkspace}>恢复默认</Button>
+          <Button variant="primary" onClick={props.close}>完成</Button>
+        </>
+      )}
+    >
+      <div className="cw-body">
           <div className="cw-field">
             <span className="cw-ws-label">应用到 Workspace（跟随当前会话所属的 workspace）</span>
             <label className="cw-check">
               <input
+                className="cw-check-input"
                 type="checkbox"
                 checked={globalEnabled}
                 onChange={event => toggleGlobal(event.target.checked)}
               />
+              <span className="cw-check-box" aria-hidden="true" />
               <span>应用到所有 Workspace</span>
             </label>
             <select
@@ -185,7 +187,7 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
                 value={isHexColor(draft.background) ? draft.background : '#ffffff'}
                 onChange={event => persist({ ...draft, background: event.target.value })}
               />
-              <input
+              <Input
                 className="cw-input"
                 type="text"
                 placeholder="任意 CSS 颜色，如 #1e293b / rgb(30,41,59)；留空继承主题"
@@ -197,7 +199,7 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
 
           <div className="cw-field">
             <span className="cw-label">背景图片 URL</span>
-            <input
+            <Input
               className="cw-input"
               type="text"
               placeholder="https://… 或留空（覆盖整个主内容区）"
@@ -210,10 +212,12 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
             <span className="cw-label">字体大小</span>
             <label className="cw-check">
               <input
+                className="cw-check-input"
                 type="checkbox"
                 checked={fontEnabled}
                 onChange={event => persist({ ...draft, fontSize: event.target.checked ? DEFAULT_FONT_SIZE : 0 })}
               />
+              <span className="cw-check-box" aria-hidden="true" />
               <span>自定义（默认 16px）</span>
             </label>
             <div className="cw-controls">
@@ -235,10 +239,12 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
             <span className="cw-label">行间距</span>
             <label className="cw-check">
               <input
+                className="cw-check-input"
                 type="checkbox"
                 checked={lineHeightEnabled}
                 onChange={event => persist({ ...draft, lineHeight: event.target.checked ? automaticLineHeight : 0 })}
               />
+              <span className="cw-check-box" aria-hidden="true" />
               <span>自定义（默认按字号自动计算）</span>
             </label>
             <div className="cw-controls">
@@ -261,10 +267,12 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
             <span className="cw-label">段落间距</span>
             <label className="cw-check">
               <input
+                className="cw-check-input"
                 type="checkbox"
                 checked={spacingEnabled}
                 onChange={event => persist({ ...draft, paragraphSpacing: event.target.checked ? DEFAULT_PARAGRAPH_SPACING : 0 })}
               />
+              <span className="cw-check-box" aria-hidden="true" />
               <span>自定义（默认 16px）</span>
             </label>
             <div className="cw-controls">
@@ -286,19 +294,16 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
           <div className="cw-field">
             <label className="cw-check">
               <input
+                className="cw-check-input"
                 type="checkbox"
                 checked={draft.retinaRendering}
                 onChange={event => persist({ ...draft, retinaRendering: event.target.checked })}
               />
+              <span className="cw-check-box" aria-hidden="true" />
               <span>Retina 字体渲染（抗锯齿灰度，关闭时用亚像素渲染）</span>
             </label>
           </div>
-        </div>
-        <div className="cw-footer">
-          <button type="button" className="cw-btn" onClick={resetWorkspace}>恢复默认</button>
-          <button type="button" className="cw-btn" onClick={props.close}>关闭</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }
