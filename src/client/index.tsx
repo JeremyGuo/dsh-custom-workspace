@@ -22,6 +22,7 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { WorkspacePresenter } from './presenter.ts'
 import { WorkspaceAppearancePopup, activeWorkspaceId, type PopupSources } from './popup.tsx'
 import { WorkspaceSettingsScope } from './settings-scope.ts'
+import { GLOBAL_WORKSPACE_ID } from '../appearance.ts'
 
 /** Services required before this plugin activates. */
 export const inject = ['slots', 'sessions', 'workspaces', 'connection']
@@ -99,9 +100,17 @@ export function apply(ctx: Context): void {
   })
 
   const refresh = (): void => {
+    const snapshot = scope.getSnapshot()
+    const globalAppearance = snapshot.value?.[GLOBAL_WORKSPACE_ID]
+    if (globalAppearance !== undefined) {
+      // Global mode: apply the shared appearance on every workspace.
+      popup.setActive(undefined)
+      presenter.apply(GLOBAL_WORKSPACE_ID, globalAppearance)
+      return
+    }
     const workspaceId = activeWorkspaceId(ctx.sessions.list.getSnapshot(), ctx.workspaces.list.getSnapshot())
     popup.setActive(workspaceId)
-    presenter.apply(workspaceId, workspaceId === undefined ? undefined : scope.getSnapshot().value?.[workspaceId])
+    presenter.apply(workspaceId, workspaceId === undefined ? undefined : snapshot.value?.[workspaceId])
   }
   const unsubscribe: Array<() => void> = [
     ctx.workspaces.list.subscribe(refresh),

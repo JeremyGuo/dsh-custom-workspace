@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import type { ObservableSnapshot, SessionListState, SettingsScope, WorkspaceListState } from '@deepseek-ai/dsh-client-runtime/client'
 import {
   DEFAULT_FONT_SIZE, DEFAULT_LINE_HEIGHT, DEFAULT_PARAGRAPH_SPACING,
-  MAX_FONT_SIZE, MAX_LINE_HEIGHT, MAX_PARAGRAPH_SPACING,
+  GLOBAL_WORKSPACE_ID, MAX_FONT_SIZE, MAX_LINE_HEIGHT, MAX_PARAGRAPH_SPACING,
   MIN_FONT_SIZE, MIN_LINE_HEIGHT, emptyAppearance,
 } from '../appearance.ts'
 import type { CustomWorkspaceSettings, WorkspaceAppearance } from '../settings.ts'
@@ -74,23 +74,39 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
     if (selectedId === '') setSelectedId(activeId ?? '')
   }, [activeId, selectedId])
 
-  const stored = selectedId === '' ? undefined : section[selectedId]
+  // Global mode: when an entry under the "*" sentinel exists, edits target the
+  // shared appearance and the per-workspace picker is disabled.
+  const globalEnabled = section[GLOBAL_WORKSPACE_ID] !== undefined
+  const targetId = globalEnabled ? GLOBAL_WORKSPACE_ID : selectedId
+
+  const stored = targetId === '' ? undefined : section[targetId]
   const [draft, setDraft] = useState<WorkspaceAppearance>(() => stored ?? emptyAppearance())
-  // Reset the draft when switching to another workspace.
+  // Reset the draft when switching to another workspace (or toggling global mode).
   useEffect(() => {
-    setDraft(section[selectedId] ?? emptyAppearance())
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed on selection only
-  }, [selectedId])
+    setDraft(section[targetId] ?? emptyAppearance())
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed on target only
+  }, [targetId])
 
   const persist = (next: WorkspaceAppearance): void => {
     setDraft(next)
-    if (selectedId !== '') void props.scope.set(selectedId, next)
+    if (targetId !== '') void props.scope.set(targetId, next)
   }
 
   const resetWorkspace = (): void => {
-    if (selectedId === '') return
-    void props.scope.unset(selectedId)
+    if (targetId === '') return
+    void props.scope.unset(targetId)
     setDraft(emptyAppearance())
+  }
+
+  /** Toggle global mode: seed the sentinel entry from the current draft, or drop it. */
+  const toggleGlobal = (enabled: boolean): void => {
+    if (enabled) {
+      // Persist the current draft under the "*" sentinel so every workspace shares it.
+      void props.scope.set(GLOBAL_WORKSPACE_ID, draft)
+    } else {
+      void props.scope.unset(GLOBAL_WORKSPACE_ID)
+      setDraft(section[selectedId] ?? emptyAppearance())
+    }
   }
 
   // Escape closes the dialog.
@@ -111,7 +127,7 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
     imageTimer.current = window.setTimeout(() => {
       setDraft(prev => {
         const next = { ...prev, backgroundImage: value.trim() }
-        if (selectedId !== '') void props.scope.set(selectedId, next)
+        if (targetId !== '') void props.scope.set(targetId, next)
         return next
       })
     }, 400)
@@ -137,9 +153,18 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
         <div className="cw-body">
           <div className="cw-field">
             <span className="cw-ws-label">应用到 Workspace（跟随当前会话所属的 workspace）</span>
+            <label className="cw-check">
+              <input
+                type="checkbox"
+                checked={globalEnabled}
+                onChange={event => toggleGlobal(event.target.checked)}
+              />
+              <span>应用到所有 Workspace</span>
+            </label>
             <select
               className="cw-ws-select"
               value={selectedId}
+              disabled={globalEnabled}
               onChange={event => setSelectedId(event.target.value)}
             >
               {wsList.items.map(item => (
