@@ -9,6 +9,14 @@ export const SETTINGS_NAMESPACE = 'custom-workspace'
 /** Logical RPC channel owned by this plugin. */
 export const RPC_CHANNEL = '/custom-workspace'
 
+/**
+ * Sentinel workspace id for the "apply to all workspaces" appearance. When an
+ * entry exists under this key, the presenter applies it regardless of the
+ * active workspace, and the popup edits the global appearance instead of a
+ * per-workspace one.
+ */
+export const GLOBAL_WORKSPACE_ID = '*'
+
 /** Theme-default chat body size (matches the theme's 16px/28px role). */
 export const DEFAULT_FONT_SIZE = 16
 /** Theme-default chat body line height for the same role. */

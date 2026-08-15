@@ -8,9 +8,10 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ObservableSnapshot, SessionListState, SettingsScope, WorkspaceListState } from '@deepseek-ai/dsh-client-runtime/client'
+import { Button, Input, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   DEFAULT_FONT_SIZE, DEFAULT_LINE_HEIGHT, DEFAULT_PARAGRAPH_SPACING,
-  MAX_FONT_SIZE, MAX_LINE_HEIGHT, MAX_PARAGRAPH_SPACING,
+  GLOBAL_WORKSPACE_ID, MAX_FONT_SIZE, MAX_LINE_HEIGHT, MAX_PARAGRAPH_SPACING,
   MIN_FONT_SIZE, MIN_LINE_HEIGHT, emptyAppearance,
 } from '../appearance.ts'
 import type { CustomWorkspaceSettings, WorkspaceAppearance } from '../settings.ts'
@@ -74,33 +75,40 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
     if (selectedId === '') setSelectedId(activeId ?? '')
   }, [activeId, selectedId])
 
-  const stored = selectedId === '' ? undefined : section[selectedId]
+  // Global mode: when an entry under the "*" sentinel exists, edits target the
+  // shared appearance and the per-workspace picker is disabled.
+  const globalEnabled = section[GLOBAL_WORKSPACE_ID] !== undefined
+  const targetId = globalEnabled ? GLOBAL_WORKSPACE_ID : selectedId
+
+  const stored = targetId === '' ? undefined : section[targetId]
   const [draft, setDraft] = useState<WorkspaceAppearance>(() => stored ?? emptyAppearance())
-  // Reset the draft when switching to another workspace.
+  // Reset the draft when switching to another workspace (or toggling global mode).
   useEffect(() => {
-    setDraft(section[selectedId] ?? emptyAppearance())
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed on selection only
-  }, [selectedId])
+    setDraft(section[targetId] ?? emptyAppearance())
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed on target only
+  }, [targetId])
 
   const persist = (next: WorkspaceAppearance): void => {
     setDraft(next)
-    if (selectedId !== '') void props.scope.set(selectedId, next)
+    if (targetId !== '') void props.scope.set(targetId, next)
   }
 
   const resetWorkspace = (): void => {
-    if (selectedId === '') return
-    void props.scope.unset(selectedId)
+    if (targetId === '') return
+    void props.scope.unset(targetId)
     setDraft(emptyAppearance())
   }
 
-  // Escape closes the dialog.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') props.close()
+  /** Toggle global mode: seed the sentinel entry from the current draft, or drop it. */
+  const toggleGlobal = (enabled: boolean): void => {
+    if (enabled) {
+      // Persist the current draft under the "*" sentinel so every workspace shares it.
+      void props.scope.set(GLOBAL_WORKSPACE_ID, draft)
+    } else {
+      void props.scope.unset(GLOBAL_WORKSPACE_ID)
+      setDraft(section[selectedId] ?? emptyAppearance())
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [props])
+  }
 
   // Debounced write for the free-text background image field.
   const imageTimer = useRef<number | undefined>(undefined)
@@ -111,7 +119,7 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
     imageTimer.current = window.setTimeout(() => {
       setDraft(prev => {
         const next = { ...prev, backgroundImage: value.trim() }
-        if (selectedId !== '') void props.scope.set(selectedId, next)
+        if (targetId !== '') void props.scope.set(targetId, next)
         return next
       })
     }, 400)
@@ -128,18 +136,37 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
   const spacingValue = spacingEnabled ? draft.paragraphSpacing : DEFAULT_PARAGRAPH_SPACING
 
   return (
-    <div className="cw-overlay" onClick={props.close}>
-      <div className="cw-dialog" role="dialog" aria-label="Workspace 外观" onClick={event => event.stopPropagation()}>
-        <div className="cw-header">
-          <span className="cw-title">Workspace 外观</span>
-          <button type="button" className="cw-close" aria-label="关闭" onClick={props.close}>×</button>
-        </div>
-        <div className="cw-body">
+    <Modal
+      open
+      title="Workspace 外观"
+      closeLabel="关闭"
+      onClose={props.close}
+      className="cw-dialog"
+      contentClassName="cw-dialog-content"
+      footer={(
+        <>
+          <Button variant="outline" onClick={resetWorkspace}>恢复默认</Button>
+          <Button variant="primary" onClick={props.close}>完成</Button>
+        </>
+      )}
+    >
+      <div className="cw-body">
           <div className="cw-field">
             <span className="cw-ws-label">应用到 Workspace（跟随当前会话所属的 workspace）</span>
+            <label className="cw-check">
+              <input
+                className="cw-check-input"
+                type="checkbox"
+                checked={globalEnabled}
+                onChange={event => toggleGlobal(event.target.checked)}
+              />
+              <span className="cw-check-box" aria-hidden="true" />
+              <span>应用到所有 Workspace</span>
+            </label>
             <select
               className="cw-ws-select"
               value={selectedId}
+              disabled={globalEnabled}
               onChange={event => setSelectedId(event.target.value)}
             >
               {wsList.items.map(item => (
@@ -160,7 +187,7 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
                 value={isHexColor(draft.background) ? draft.background : '#ffffff'}
                 onChange={event => persist({ ...draft, background: event.target.value })}
               />
-              <input
+              <Input
                 className="cw-input"
                 type="text"
                 placeholder="任意 CSS 颜色，如 #1e293b / rgb(30,41,59)；留空继承主题"
@@ -172,7 +199,7 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
 
           <div className="cw-field">
             <span className="cw-label">背景图片 URL</span>
-            <input
+            <Input
               className="cw-input"
               type="text"
               placeholder="https://… 或留空（覆盖整个主内容区）"
@@ -185,10 +212,12 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
             <span className="cw-label">字体大小</span>
             <label className="cw-check">
               <input
+                className="cw-check-input"
                 type="checkbox"
                 checked={fontEnabled}
                 onChange={event => persist({ ...draft, fontSize: event.target.checked ? DEFAULT_FONT_SIZE : 0 })}
               />
+              <span className="cw-check-box" aria-hidden="true" />
               <span>自定义（默认 16px）</span>
             </label>
             <div className="cw-controls">
@@ -210,10 +239,12 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
             <span className="cw-label">行间距</span>
             <label className="cw-check">
               <input
+                className="cw-check-input"
                 type="checkbox"
                 checked={lineHeightEnabled}
                 onChange={event => persist({ ...draft, lineHeight: event.target.checked ? automaticLineHeight : 0 })}
               />
+              <span className="cw-check-box" aria-hidden="true" />
               <span>自定义（默认按字号自动计算）</span>
             </label>
             <div className="cw-controls">
@@ -236,10 +267,12 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
             <span className="cw-label">段落间距</span>
             <label className="cw-check">
               <input
+                className="cw-check-input"
                 type="checkbox"
                 checked={spacingEnabled}
                 onChange={event => persist({ ...draft, paragraphSpacing: event.target.checked ? DEFAULT_PARAGRAPH_SPACING : 0 })}
               />
+              <span className="cw-check-box" aria-hidden="true" />
               <span>自定义（默认 16px）</span>
             </label>
             <div className="cw-controls">
@@ -261,19 +294,16 @@ export function WorkspaceAppearancePopup(props: PopupSources): JSX.Element {
           <div className="cw-field">
             <label className="cw-check">
               <input
+                className="cw-check-input"
                 type="checkbox"
                 checked={draft.retinaRendering}
                 onChange={event => persist({ ...draft, retinaRendering: event.target.checked })}
               />
+              <span className="cw-check-box" aria-hidden="true" />
               <span>Retina 字体渲染（抗锯齿灰度，关闭时用亚像素渲染）</span>
             </label>
           </div>
-        </div>
-        <div className="cw-footer">
-          <button type="button" className="cw-btn" onClick={resetWorkspace}>恢复默认</button>
-          <button type="button" className="cw-btn" onClick={props.close}>关闭</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }
